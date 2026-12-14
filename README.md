@@ -1,8 +1,25 @@
 # dispatch-state
 
-Change the rest of a delivery route without rewriting the part the crew already reached.
+A TypeScript library for changing delivery routes mid-shift. If a van breaks down after the first stop, you can send a different crew to the remaining stops without changing who drove the first leg.
 
-`dispatch-state` is a small, dependency-free TypeScript library. A route has defaults, optional per-stop assignments, and a locked prefix. When a crew reaches a stop, its effective assignment and those before it are snapshotted. You can reorder, add, remove or reassign future stops without changing that history.
+Requires Node.js 22 or newer. No runtime dependencies.
+
+## Install from GitHub Packages
+
+Add this line to your project’s `.npmrc`:
+
+```ini
+@aiexr:registry=https://npm.pkg.github.com
+```
+
+Use a GitHub personal access token **(classic)** with `read:packages` as the password when prompted. Don’t commit the token. See [GitHub’s npm registry guide](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-npm-registry).
+
+```sh
+npm login --scope=@aiexr --auth-type=legacy --registry=https://npm.pkg.github.com
+npm install @aiexr/dispatch-state
+```
+
+## Change the remaining stops
 
 ```ts
 import { createRoute, lockThrough, reviseFuture, assignmentAt } from '@aiexr/dispatch-state';
@@ -12,45 +29,32 @@ const route = createRoute(
   [{ id: 'a' }, { id: 'b' }, { id: 'c', assignment: { driverId: null } }],
 );
 const started = lockThrough(route, 'a');
+
+// Swap the two remaining stops and send a replacement crew.
 const revised = reviseFuture(
   started,
   [started.future[1]!, started.future[0]!],
   { crewIds: ['p2'], vehicleIds: ['van2'], driverId: 'p2' },
 );
+
 assignmentAt(revised, 'a').vehicleIds; // ['van1']
+assignmentAt(revised, 'b').driverId;   // 'p2'
 assignmentAt(revised, 'c').driverId;   // null
 ```
 
-- `createRoute(defaults, stops)` validates IDs and assignments and returns an immutable state.
-- `lockThrough(state, stopId)` locks the prefix through that stop. It records route progress, not completion of every earlier stop.
-- `reviseFuture(state, stops, defaults?)` replaces the entire editable suffix. A locked ID is rejected. Omitting an assignment field inherits its default; `null` explicitly leaves the driver unassigned.
-- `assignmentAt(state, stopId)` gives a frozen historical assignment or today's effective one. Invalid operations throw `DispatchError` with a machine-readable `code`.
+- `createRoute(defaults, stops)` checks IDs and assignments and returns an immutable route.
+- `lockThrough(state, stopId)` saves the assignments for that stop and all earlier stops. It records progress without marking skipped stops complete.
+- `reviseFuture(state, stops, defaults?)` replaces all remaining stops. You can’t reuse a locked ID. Omitted fields inherit the route defaults. Set `driverId: null` to leave a stop unassigned.
+- `assignmentAt(state, stopId)` returns the saved assignment for a locked stop or the current assignment for a future stop.
 
-The caller owns persistence, concurrent writes, identities, routing and ETAs. This library accepts state created through its API; it is not a validator for imported route snapshots.
-
-## Install from GitHub Packages
-
-After the version is published, map the package scope in your project's `.npmrc`:
-
-```ini
-@aiexr:registry=https://npm.pkg.github.com
-```
-
-Authenticate with a GitHub personal access token **(classic)** with `read:packages`. Use it as the password when prompted; do not commit the token. See [GitHub's npm registry guide](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-npm-registry).
-
-```sh
-npm login --scope=@aiexr --auth-type=legacy --registry=https://npm.pkg.github.com
-npm install @aiexr/dispatch-state
-```
+Invalid operations throw `DispatchError` with a `code` you can check. Use states created by the library. It doesn’t validate imported snapshots. Your application handles storage, concurrent edits, identities, routing and ETAs.
 
 ## Run locally
 
-Node.js 22 or newer. TypeScript is a build dependency only.
-
 ```sh
-npm install
+npm ci
 npm test
 npm run demo
 ```
 
-[License: MIT](LICENSE) · [Ko-fi](https://ko-fi.com/aiexr)
+[MIT license](LICENSE) · [Ko-fi](https://ko-fi.com/aiexr)
