@@ -4,6 +4,21 @@ A TypeScript library for changing delivery routes mid-shift. If a van breaks dow
 
 Requires Node.js 22 or newer. No runtime dependencies.
 
+## Try a lost reply
+
+What if a tablet adds a pickup, loses the reply, then retries after the office sends a different van? Watch the office and tablet side by side, then replay the edits. Market should appear once, and the depot should still show Van 1.
+
+From the repository root, build the React example with public npm dependencies. No GitHub Packages token needed.
+
+```sh
+npm --prefix examples/reconnect ci --ignore-scripts
+npm --prefix examples/reconnect run build
+```
+
+Open `examples/reconnect/dist/index.html` in a browser. You can copy this single file to another computer and run it offline.
+
+The [example app](examples/reconnect.mjs) keeps a request log in memory for one route and one writer. It checks for retries and catches up on missed edits. The library protects reached stops. Real deployments need durable storage and concurrency controls.
+
 ## Install from GitHub Packages
 
 Add this line to your project’s `.npmrc`:
