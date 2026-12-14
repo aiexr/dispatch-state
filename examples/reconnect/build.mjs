@@ -31,3 +31,17 @@ await writeFile('dist/index.html', `<!doctype html>
 <!-- ${licenses.join('\n')} -->
 </body></html>\n`);
 console.log('Open examples/reconnect/dist/index.html in your browser.');
+
+const reload = await build({
+  entryPoints: ['reload.mjs'],
+  alias: { '@aiexr/dispatch-state': resolve('../../src/index.ts') },
+  bundle: true,
+  minify: true,
+  write: false,
+});
+const page = await readFile('reload.html', 'utf8');
+await writeFile('dist/reload.html', page
+  .replace('/* common */', () => css)
+  .replace('/* script */', () => reload.outputFiles[0].text)
+  + '\n<!-- ' + licenses[0] + ' -->\n');
+console.log('Open examples/reconnect/dist/reload.html to retry across page reloads.');

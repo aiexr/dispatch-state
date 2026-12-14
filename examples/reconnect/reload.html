@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>Retry after reload · dispatch-state</title>
+<style>
+/* common */
+[hidden] { display: none; }
+.buttons { display: flex; gap: 8px; flex-wrap: wrap; }
+#reload { background: #344846; }
+main { max-width: 960px; }
+.scene { flex-wrap: wrap; }
+#queue { display: block; color: var(--green); font-weight: bold; }
+</style></head>
+<body><main>
+<header><b>dispatch-state</b><button id="reset" class="reset">Reset</button></header>
+<section class="scene">
+<div aria-live="polite" aria-atomic="true">
+<small id="queue"></small><h1 id="title"></h1><p id="note"></p>
+</div>
+<div class="buttons"><button id="reload" hidden>Reload page</button><button id="action"></button></div>
+</section>
+<div class="routes" id="dashboard" hidden>
+<section class="route"><h2>Office <small id="log"></small></h2><ol id="office"></ol></section>
+<section class="route"><h2>Tablet <small id="cursor"></small></h2><ol id="tablet"></ol></section>
+</div>
+<footer>Fictional route. One tab simulates both sides using this browser’s local storage. No server or multi-user sync.</footer>
+<noscript>This example needs JavaScript.</noscript>
+</main><script>/* script */</script>
+</body></html>
