@@ -1,75 +1,89 @@
-# dispatch-state
+# Dispatch State
 
-A TypeScript library for changing delivery routes mid-shift. If a van breaks down after the first stop, you can send a different crew to the remaining stops without changing who drove the first leg.
+**Change the rest of a delivery route without rewriting its history.** A truck breaks down after stop A. Dispatch reverses B and C and sends a new crew. Who drove each leg?
 
-Requires Node.js 22 or newer. No runtime dependencies.
+| Stop | Original plan | After the breakdown | Driver |
+| --- | --- | --- | --- |
+| A · reached | 1st · Truck 1 | 1st · Truck 1 | crew-1 |
+| C · upcoming | 3rd · Truck 1 | 2nd · Truck 2 | Unassigned |
+| B · upcoming | 2nd · Truck 1 | 3rd · Truck 2 | crew-3 |
 
-## Try a lost reply
+A stays locked to Truck 1. C keeps its explicit driver vacancy. B inherits the replacement crew.
 
-What if a tablet adds a pickup, loses the reply, then retries after the office sends a different van? Watch the office and tablet side by side, then replay the edits. Market should appear once, and the depot should still show Van 1.
+**TypeScript · Immutable snapshots · Node.js 22+ · Zero runtime dependencies · [MIT](https://github.com/aiexr/dispatch-state/blob/main/LICENSE)**
 
-From the repository root, build the React example with public npm dependencies. No GitHub Packages token needed.
+## Try the breakdown
+
+Run this from a terminal with Git and Node. The demo uses local data and needs no GitHub Packages credentials.
+
+```sh
+git clone https://github.com/aiexr/dispatch-state.git
+cd dispatch-state
+npm ci --ignore-scripts
+npm run demo
+```
+
+```text
+stop-a truck-1 crew-1
+stop-c truck-2 unassigned
+stop-b truck-2 crew-3
+```
+
+## Four operations
+
+```js
+import { createRoute, lockThrough, reviseFuture, assignmentAt } from '@aiexr/dispatch-state'
+
+const route = createRoute(
+  { crewIds: ['crew-1', 'crew-2'], vehicleIds: ['truck-1'], driverId: 'crew-1' },
+  [{ id: 'A' }, { id: 'B' }, { id: 'C', assignment: { driverId: null } }]
+)
+const reached = lockThrough(route, 'A')
+const next = reviseFuture(reached, [...reached.future].reverse(), {
+  crewIds: ['crew-3'], vehicleIds: ['truck-2'], driverId: 'crew-3'
+})
+
+console.log(assignmentAt(next, 'A').vehicleIds) // ['truck-1']
+console.log(assignmentAt(next, 'C').driverId)   // null
+console.log(assignmentAt(next, 'B').driverId)   // 'crew-3'
+```
+
+- `createRoute` validates unique stop IDs and crew assignments. An assigned driver must be on that crew.
+- `lockThrough` saves the effective assignments up to and including that stop. Passing a stop does not establish proof of delivery.
+- `reviseFuture` takes the **entire remaining list**. Omitting a future stop removes it. Reusing a locked ID throws `DispatchError` with code `LOCKED_STOP`.
+- `assignmentAt` returns the saved assignment for a locked stop or the current assignment for an upcoming one.
+
+Use states produced by the library. Your application owns snapshot validation, persistence, conflict handling and routing decisions.
+
+## What happens when a tablet loses the reply?
+
+The tablet adds a pickup at Market. The office receives it, the sender exits before recording the reply, and dispatch sends Van 2. On Node 22.13+ run the [SQLite replay](https://github.com/aiexr/dispatch-state/blob/main/examples/reconnect/sqlite-demo.mjs) after the build above.
+
+```sh
+node examples/reconnect/sqlite-demo.mjs
+npm test
+```
+
+Expect **one** Market pickup, both stores at edit 2, and the depot still assigned to Van 1. The [two-store tests](https://github.com/aiexr/dispatch-state/blob/main/test/sqlite.test.mjs) show how the example persists a request key. That retry logic lives in the example.
+
+For a visual walkthrough, build the [React example](https://github.com/aiexr/dispatch-state/tree/main/examples/reconnect) and open `examples/reconnect/dist/index.html` locally.
 
 ```sh
 npm --prefix examples/reconnect ci --ignore-scripts
 npm --prefix examples/reconnect run build
 ```
 
-Open `examples/reconnect/dist/index.html` in a browser. You can copy this single file to another computer and run it offline.
-
-The [example app](examples/reconnect.mjs) keeps a request log in memory for one route and one writer. It checks for retries and catches up on missed edits. The library protects reached stops. Real deployments need durable storage and concurrency controls.
-
 ## Install from GitHub Packages
 
-Add this line to your project’s `.npmrc`:
-
-```ini
-@aiexr:registry=https://npm.pkg.github.com
-```
-
-Use a GitHub personal access token **(classic)** with `read:packages` as the password when prompted. Don’t commit the token. See [GitHub’s npm registry guide](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-npm-registry).
+[GitHub Packages](https://github.com/aiexr/dispatch-state/pkgs/npm/dispatch-state) requires a GitHub classic token with `read:packages` for installation. Enter it at the password prompt only. Keep credentials out of the repository. This command configures the whole `@aiexr` scope for GitHub Packages.
 
 ```sh
 npm login --scope=@aiexr --auth-type=legacy --registry=https://npm.pkg.github.com
 npm install @aiexr/dispatch-state
 ```
 
-## Change the remaining stops
+## Coding agents
 
-```ts
-import { createRoute, lockThrough, reviseFuture, assignmentAt } from '@aiexr/dispatch-state';
+[Read the route editing skill](https://github.com/aiexr/dispatch-state/blob/main/skills/dispatch-state/SKILL.md) or install it with `npx skills add aiexr/dispatch-state --skill dispatch-state`. It covers reached stops, inherited assignments and offline retries.
 
-const route = createRoute(
-  { crewIds: ['p1'], vehicleIds: ['van1'], driverId: 'p1' },
-  [{ id: 'a' }, { id: 'b' }, { id: 'c', assignment: { driverId: null } }],
-);
-const started = lockThrough(route, 'a');
-
-// Swap the two remaining stops and send a replacement crew.
-const revised = reviseFuture(
-  started,
-  [started.future[1]!, started.future[0]!],
-  { crewIds: ['p2'], vehicleIds: ['van2'], driverId: 'p2' },
-);
-
-assignmentAt(revised, 'a').vehicleIds; // ['van1']
-assignmentAt(revised, 'b').driverId;   // 'p2'
-assignmentAt(revised, 'c').driverId;   // null
-```
-
-- `createRoute(defaults, stops)` checks IDs and assignments and returns an immutable route.
-- `lockThrough(state, stopId)` saves the assignments for that stop and all earlier stops. It records progress without marking skipped stops complete.
-- `reviseFuture(state, stops, defaults?)` replaces all remaining stops. You can’t reuse a locked ID. Omitted fields inherit the route defaults. Set `driverId: null` to leave a stop unassigned.
-- `assignmentAt(state, stopId)` returns the saved assignment for a locked stop or the current assignment for a future stop.
-
-Invalid operations throw `DispatchError` with a `code` you can check. Use states created by the library. It doesn’t validate imported snapshots. Your application handles storage, concurrent edits, identities, routing and ETAs.
-
-## Run locally
-
-```sh
-npm ci
-npm test
-npm run demo
-```
-
-[MIT license](LICENSE) · [Ko-fi](https://ko-fi.com/aiexr)
+For a general test of duplicate writes, see [Retry Check](https://github.com/aiexr/retry-check).

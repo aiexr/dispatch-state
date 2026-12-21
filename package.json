@@ -1,6 +1,6 @@
 {
   "name": "@aiexr/dispatch-state",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "type": "module",
   "exports": {
     ".": {
@@ -12,7 +12,8 @@
     "dist/index.js",
     "dist/index.d.ts",
     "README.md",
-    "LICENSE"
+    "LICENSE",
+    "skills"
   ],
   "scripts": {
     "build": "tsc -p tsconfig.json",
@@ -34,5 +35,14 @@
   "publishConfig": {
     "registry": "https://npm.pkg.github.com"
   },
-  "types": "./dist/index.d.ts"
+  "types": "./dist/index.d.ts",
+  "keywords": [
+    "dispatch",
+    "delivery",
+    "route-planning",
+    "fleet-management",
+    "last-mile",
+    "typescript",
+    "offline-first"
+  ]
 }
